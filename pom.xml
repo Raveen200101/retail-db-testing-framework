@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -31,12 +31,11 @@
         </dependency>
 
         <!-- TestNG: annotations, assertions, testng.xml suites and reports.
-             Test scope for now; it moves to compile scope when BaseTest (in src/main) is added. -->
+             Compile scope (no <scope>), because BaseTest in src/main/java uses TestNG annotations. -->
         <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
             <version>${testng.version}</version>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 

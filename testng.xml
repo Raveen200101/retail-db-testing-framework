@@ -3,7 +3,8 @@
 <!--
   TestNG suite for the Retail Database Testing framework.
   Run it with "mvn clean test", or right-click this file in IntelliJ IDEA and choose Run.
-  More <class> entries are added here as each test phase is built.
+  Each <test> block is a group of classes; more are added as each test phase is built.
+  Priorities only order methods inside one <test>, so groups with their own ordering get their own block.
 -->
 <suite name="Retail DB Test Suite" verbose="1">
 
@@ -11,6 +12,12 @@
         <classes>
             <class name="tests.DatabaseConnectionTest"/>
             <class name="tests.SchemaMetadataTest"/>
+        </classes>
+    </test>
+
+    <test name="Base layer: test data and cleanup" preserve-order="true">
+        <classes>
+            <class name="tests.BaseLayerTest"/>
         </classes>
     </test>
 
