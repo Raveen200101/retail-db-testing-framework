@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  TestNG suite for the Retail Database Testing framework.
+  Run it with "mvn clean test", or right-click this file in IntelliJ IDEA and choose Run.
+  More <class> entries are added here as each test phase is built.
+-->
+<suite name="Retail DB Test Suite" verbose="1">
+
+    <test name="JDBC connection and schema checks" preserve-order="true">
+        <classes>
+            <class name="tests.DatabaseConnectionTest"/>
+            <class name="tests.SchemaMetadataTest"/>
+        </classes>
+    </test>
+
+</suite>

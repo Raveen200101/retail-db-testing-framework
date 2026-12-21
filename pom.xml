@@ -1,0 +1,65 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.example</groupId>
+    <artifactId>DataBase_Testing</artifactId>
+    <version>1.0-SNAPSHOT</version>
+
+    <properties>
+        <!-- JDK 21 LTS is the JDK installed on this machine (and the one CI will use) -->
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Library versions in one place, so an upgrade is a one-line change -->
+        <mysql.connector.version>9.7.0</mysql.connector.version>
+        <testng.version>7.12.0</testng.version>
+        <compiler.plugin.version>3.14.1</compiler.plugin.version>
+        <!-- Same Surefire line as your E2E project, which runs testng.xml suites -->
+        <surefire.version>3.5.6</surefire.version>
+    </properties>
+
+    <dependencies>
+        <!-- MySQL Connector/J: the JDBC driver that lets Java talk to MySQL Server.
+             9.7.0 is the newest release with published GA release notes; it supports MySQL 8.0, 8.4 and 9.x. -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>${mysql.connector.version}</version>
+        </dependency>
+
+        <!-- TestNG: annotations, assertions, testng.xml suites and reports.
+             Test scope for now; it moves to compile scope when BaseTest (in src/main) is added. -->
+        <dependency>
+            <groupId>org.testng</groupId>
+            <artifactId>testng</artifactId>
+            <version>${testng.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${compiler.plugin.version}</version>
+            </plugin>
+
+            <!-- Surefire runs the tests during "mvn test", using testng.xml as the suite -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${surefire.version}</version>
+                <configuration>
+                    <suiteXmlFiles>
+                        <suiteXmlFile>testng.xml</suiteXmlFile>
+                    </suiteXmlFiles>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
