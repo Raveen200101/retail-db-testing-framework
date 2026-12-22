@@ -58,10 +58,8 @@ public class CustomerTests extends BaseTest {
 
     @Test
     public void shouldStoreCustomer() {
-        long id = testData.createCustomer();          // inserted, tracked, tagged
-        Map<String, Object> row = db.querySingleRow(
-                "SELECT email FROM customers WHERE customer_id = ?", id);
-        assertNotNull(row);
+        Customer saved = testData.createCustomer();   // inserted, tracked, tagged
+        assertTrue(customerRepository.existsById(saved.customerId()));
     }                                                  // @AfterMethod deletes the row
 }
 ```

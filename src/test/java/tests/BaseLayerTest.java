@@ -1,17 +1,20 @@
 package tests;
 
 import base.BaseTest;
+import model.Address;
+import model.Customer;
+import model.Order;
+import model.OrderItem;
+import model.Product;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import utils.TestDataBuilder;
 
 import java.math.BigDecimal;
-import java.util.Map;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 /**
@@ -24,37 +27,39 @@ import static org.testng.Assert.assertTrue;
  */
 public class BaseLayerTest extends BaseTest {
 
-    private static final String[] TABLES = {"customers", "addresses", "products", "orders", "order_items"};
-
     /** Row counts before this class ran: they must be identical at the end. */
-    private final long[] countsBefore = new long[TABLES.length];
+    private long customersBefore;
+    private long addressesBefore;
+    private long productsBefore;
+    private long ordersBefore;
+    private long orderItemsBefore;
 
-    /** Ids created by BASE-02, checked by BASE-04 after cleanup has run. */
-    private long chainCustomerId;
-    private long chainAddressId;
-    private long chainProductId;
-    private long chainOrderId;
-    private long chainItemId;
+    /** Rows created by BASE-02, checked by BASE-04 after cleanup has run. */
+    private Customer chainCustomer;
+    private Address chainAddress;
+    private Product chainProduct;
+    private Order chainOrder;
+    private OrderItem chainItem;
 
     @BeforeClass(alwaysRun = true) // runs after BaseTest.openClassConnection (parent first)
     public void recordCountsBefore() {
-        for (int i = 0; i < TABLES.length; i++) {
-            countsBefore[i] = db.countRows(TABLES[i]);
-        }
+        customersBefore = customerRepository.count();
+        addressesBefore = addressRepository.count();
+        productsBefore = productRepository.count();
+        ordersBefore = orderRepository.count();
+        orderItemsBefore = orderItemRepository.count();
     }
 
     @Test(priority = 1, description = "BASE-01: TestDataBuilder creates a unique, tagged customer")
     public void builderShouldCreateTaggedCustomer() {
-        long id = testData.createCustomer();
+        Customer saved = testData.createCustomer();
 
-        Map<String, Object> row = db.querySingleRow(
-                "SELECT first_name, email FROM customers WHERE customer_id = ?", id);
-        assertNotNull(row, "Customer " + id + " should exist after insert");
-        assertEquals(row.get("first_name"), TestDataBuilder.TAG, "First name should carry the QA_AUTO tag");
-        String email = (String) row.get("email");
-        assertTrue(email.startsWith("qa_auto_" + TestDataBuilder.RUN_ID + "_"),
-                "Email should contain this run's id: " + email);
-        assertTrue(email.endsWith(TestDataBuilder.EMAIL_DOMAIN), "Email should use the test domain: " + email);
+        assertTrue(customerRepository.existsById(saved.customerId()), "Customer should exist after insert");
+        assertEquals(saved.firstName(), TestDataBuilder.TAG, "First name should carry the QA_AUTO tag");
+        assertTrue(saved.email().startsWith("qa_auto_" + TestDataBuilder.RUN_ID + "_"),
+                "Email should contain this run's id: " + saved.email());
+        assertTrue(saved.email().endsWith(TestDataBuilder.EMAIL_DOMAIN),
+                "Email should use the test domain: " + saved.email());
 
         assertNotEquals(TestDataBuilder.uniqueEmail(), TestDataBuilder.uniqueEmail(),
                 "Two generated emails must never be equal");
@@ -63,57 +68,51 @@ public class BaseLayerTest extends BaseTest {
     @Test(priority = 2, description = "BASE-02: A full customer > address > product > order > item chain can be created")
     public void builderShouldCreateFullOrderChain() {
         BigDecimal price = new BigDecimal("1500.00");
-        chainCustomerId = testData.createCustomer();
-        chainAddressId = testData.createAddress(chainCustomerId);
-        chainProductId = testData.createProduct(price, 20);
-        chainOrderId = testData.createOrder(chainCustomerId, "PENDING", new BigDecimal("3000.00"));
-        chainItemId = testData.createOrderItem(chainOrderId, chainProductId, 2, price);
+        chainCustomer = testData.createCustomer();
+        chainAddress = testData.createAddress(chainCustomer.customerId());
+        chainProduct = testData.createProduct(price, 20);
+        chainOrder = testData.createOrder(chainCustomer.customerId(), Order.PENDING, new BigDecimal("3000.00"));
+        chainItem = testData.createOrderItem(chainOrder.orderId(), chainProduct.productId(), 2, price);
 
-        Map<String, Object> joined = db.querySingleRow(
-                "SELECT c.email, a.city, p.product_name, o.total_amount, oi.quantity "
-                        + "FROM order_items oi "
-                        + "JOIN orders o ON o.order_id = oi.order_id "
-                        + "JOIN customers c ON c.customer_id = o.customer_id "
-                        + "JOIN addresses a ON a.customer_id = c.customer_id "
-                        + "JOIN products p ON p.product_id = oi.product_id "
-                        + "WHERE oi.order_item_id = ?", chainItemId);
-        assertNotNull(joined, "The JOIN across all five tables should find the new order item");
-        assertEquals(((Number) joined.get("quantity")).intValue(), 2, "Quantity should be stored");
-        assertEquals(((BigDecimal) joined.get("total_amount")).compareTo(new BigDecimal("3000.00")), 0,
-                "Order total should be stored exactly");
+        assertEquals(orderItemRepository.findByOrderId(chainOrder.orderId()).size(), 1,
+                "The new order should have exactly one item");
+        assertEquals(addressRepository.findByCustomerId(chainCustomer.customerId()).size(), 1,
+                "The new customer should have exactly one address");
+        assertEquals(orderRepository.calculateItemsTotal(chainOrder.orderId()).compareTo(new BigDecimal("3000.00")), 0,
+                "Item total (2 x 1500.00) should equal 3000.00");
         assertEquals(testData.trackedRowCount(), 5, "Builder should be tracking the 5 rows it created");
     }
 
     @Test(priority = 3, description = "BASE-03: ROLLBACK discards rows inserted inside a transaction")
     public void rollbackShouldDiscardInsertedRows() {
         db.beginTransaction();
-        long id = testData.createCustomer();
-        assertNotNull(db.querySingleRow("SELECT customer_id FROM customers WHERE customer_id = ?", id),
+        Customer saved = testData.createCustomer();
+        assertTrue(customerRepository.existsById(saved.customerId()),
                 "Inside the transaction the new row should be visible");
 
         db.rollback();
         testData.clearTracking();
 
-        assertNull(db.querySingleRow("SELECT customer_id FROM customers WHERE customer_id = ?", id),
-                "After ROLLBACK the row must be gone");
+        assertFalse(customerRepository.existsById(saved.customerId()), "After ROLLBACK the row must be gone");
     }
 
     @Test(priority = 4, description = "BASE-04: Cleanup after BASE-02 removed every row it created")
     public void cleanupShouldHaveRemovedChainRows() {
-        assertTrue(chainItemId > 0, "BASE-02 must run first and create the chain");
-        assertEquals(db.countRows("order_items", "order_item_id = ?", chainItemId), 0L, "order item left behind");
-        assertEquals(db.countRows("orders", "order_id = ?", chainOrderId), 0L, "order left behind");
-        assertEquals(db.countRows("products", "product_id = ?", chainProductId), 0L, "product left behind");
-        assertEquals(db.countRows("addresses", "address_id = ?", chainAddressId), 0L, "address left behind");
-        assertEquals(db.countRows("customers", "customer_id = ?", chainCustomerId), 0L, "customer left behind");
+        assertTrue(chainItem != null, "BASE-02 must run first and create the chain");
+        assertFalse(orderItemRepository.existsById(chainItem.orderItemId()), "order item left behind");
+        assertFalse(orderRepository.existsById(chainOrder.orderId()), "order left behind");
+        assertFalse(productRepository.existsById(chainProduct.productId()), "product left behind");
+        assertFalse(addressRepository.existsById(chainAddress.addressId()), "address left behind");
+        assertFalse(customerRepository.existsById(chainCustomer.customerId()), "customer left behind");
     }
 
     @Test(priority = 5, description = "BASE-05: No tagged rows remain and seed data counts are unchanged")
     public void seedDataShouldBeUntouched() {
         assertEquals(TestDataBuilder.countTaggedRows(db), 0L, "Tagged QA_AUTO rows are still in the database");
-        for (int i = 0; i < TABLES.length; i++) {
-            assertEquals(db.countRows(TABLES[i]), countsBefore[i],
-                    "Row count of " + TABLES[i] + " changed during the test run");
-        }
+        assertEquals(customerRepository.count(), customersBefore, "customers row count changed");
+        assertEquals(addressRepository.count(), addressesBefore, "addresses row count changed");
+        assertEquals(productRepository.count(), productsBefore, "products row count changed");
+        assertEquals(orderRepository.count(), ordersBefore, "orders row count changed");
+        assertEquals(orderItemRepository.count(), orderItemsBefore, "order_items row count changed");
     }
 }

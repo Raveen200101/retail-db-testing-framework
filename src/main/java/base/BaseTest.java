@@ -11,6 +11,12 @@ import org.testng.annotations.AfterSuite;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.BeforeSuite;
+import repository.AddressRepository;
+import repository.CustomerRepository;
+import repository.OrderItemRepository;
+import repository.OrderRepository;
+import repository.ProductRepository;
+import repository.Repositories;
 import utils.TestDataBuilder;
 
 import java.sql.Connection;
@@ -30,8 +36,9 @@ import java.sql.SQLException;
  * &#64;AfterSuite    once per run    final sweep of any tagged test data
  * </pre>
  *
- * <p>Subclasses use the protected fields {@link #db} (run SQL) and {@link #testData} (create
- * tagged rows that are cleaned up automatically).
+ * <p>Subclasses use the repositories ({@link #customerRepository}, {@link #productRepository}, ...)
+ * to read and write rows, {@link #testData} to create tagged rows that are cleaned up automatically,
+ * and {@link #db} only for special SQL such as audit queries.
  */
 public abstract class BaseTest {
 
@@ -47,6 +54,13 @@ public abstract class BaseTest {
 
     /** Creates tagged data and deletes it after each test. */
     protected TestDataBuilder testData;
+
+    /** Table repositories on this class's connection: tests use these instead of writing SQL. */
+    protected CustomerRepository customerRepository;
+    protected AddressRepository addressRepository;
+    protected ProductRepository productRepository;
+    protected OrderRepository orderRepository;
+    protected OrderItemRepository orderItemRepository;
 
     // ------------------------------------------------------------------
     // Suite level
@@ -109,7 +123,13 @@ public abstract class BaseTest {
     public void openClassConnection() {
         connection = DatabaseConnection.getConnection();
         db = new DatabaseUtils(connection);
-        testData = new TestDataBuilder(db);
+        Repositories repos = new Repositories(db);
+        customerRepository = repos.customers();
+        addressRepository = repos.addresses();
+        productRepository = repos.products();
+        orderRepository = repos.orders();
+        orderItemRepository = repos.orderItems();
+        testData = new TestDataBuilder(repos);
     }
 
     @AfterClass(alwaysRun = true)
