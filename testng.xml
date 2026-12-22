@@ -21,4 +21,10 @@
         </classes>
     </test>
 
+    <test name="Repository layer" preserve-order="true">
+        <classes>
+            <class name="tests.RepositoryTest"/>
+        </classes>
+    </test>
+
 </suite>
