@@ -2,6 +2,8 @@ package base;
 
 import config.DatabaseConfig;
 import database.DatabaseConnection;
+import database.DatabaseException;
+import org.testng.Assert;
 import database.DatabaseUtils;
 import org.testng.ITestResult;
 import org.testng.SkipException;
@@ -170,6 +172,25 @@ public abstract class BaseTest {
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    /**
+     * Asserts that MySQL rejects an operation with the expected error code, for example 1062
+     * duplicate entry, 1048 NULL in a NOT NULL column, 1452 foreign key violation.
+     *
+     * <p>Checking the code (not just "an exception happened") proves the database rejected the data
+     * for the RIGHT reason: a typo in the SQL would raise a different error and fail the test.
+     *
+     * @return the exception, for further checks on its message
+     */
+    protected static DatabaseException assertRejectedWith(int expectedErrorCode, Assert.ThrowingRunnable action,
+                                                          String scenario) {
+        DatabaseException error = Assert.expectThrows(DatabaseException.class, action);
+        Assert.assertEquals(error.getErrorCode(), expectedErrorCode,
+                scenario + ": expected MySQL error " + expectedErrorCode + " but got " + error.getErrorCode()
+                        + " (" + error.getMessage() + ")");
+        log(scenario + ": rejected as expected with MySQL error " + error.getErrorCode());
+        return error;
+    }
 
     protected static void log(String message) {
         System.out.println("[BaseTest] " + message);
